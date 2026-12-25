@@ -1,0 +1,41 @@
+x-mongo: &mongo
+  image: mongo:8.0
+  command: ["--replSet","rs0","--bind_ip_all","--wiredTigerCacheSizeGB","0.5"]
+  mem_limit: 1536m
+x-crdb: &crdb
+  image: cockroachdb/cockroach:v26.3.6
+  command: start --insecure --join=crdb1,crdb2,crdb3 --cache=.25 --max-sql-memory=.25
+  mem_limit: 1536m
+
+services:
+  mongo1: {<<: *mongo, hostname: mongo1, profiles: [mongo]}
+  mongo2: {<<: *mongo, hostname: mongo2, profiles: [mongo]}
+  mongo3: {<<: *mongo, hostname: mongo3, profiles: [mongo]}
+  crdb1: {<<: *crdb, hostname: crdb1, profiles: [crdb]}
+  crdb2: {<<: *crdb, hostname: crdb2, profiles: [crdb]}
+  crdb3: {<<: *crdb, hostname: crdb3, profiles: [crdb]}
+
+  # separate single nodes with authentication ON, used only for the access-control test
+  mongo-auth:
+    image: mongo:8.0
+    profiles: [security]
+    environment: {MONGO_INITDB_ROOT_USERNAME: admin, MONGO_INITDB_ROOT_PASSWORD: AdminPass123}
+  crdb-auth:
+    image: cockroachdb/cockroach:v26.3.6
+    hostname: crdb-auth
+    profiles: [security]
+    entrypoint: ["/bin/bash","-c"]
+    command:
+      - |
+        set -e
+        C=/cockroach/certs; mkdir -p $$C
+        cockroach cert create-ca --certs-dir=$$C --ca-key=$$C/ca.key
+        cockroach cert create-node crdb-auth localhost 127.0.0.1 --certs-dir=$$C --ca-key=$$C/ca.key
+        cockroach cert create-client root --certs-dir=$$C --ca-key=$$C/ca.key
+        (until cockroach sql --certs-dir=$$C --host=localhost -e "ALTER USER root WITH PASSWORD 'AdminPass123'"; do sleep 2; done) &
+        exec cockroach start-single-node --certs-dir=$$C --listen-addr=0.0.0.0:26257 --advertise-addr=crdb-auth
+
+  runner:
+    build: .
+    profiles: [run]
+    volumes: ["./src:/app/src"]
