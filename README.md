@@ -30,3 +30,8 @@ python run.py           # full benchmark (~2+ hours) -> results/
 - MongoDB is a replica set (not sharded), so all writes go to the primary.
 - MongoDB clients hit the primary; CockroachDB clients spread across all nodes.
 - Default Docker storage; CockroachDB runs without a license (3-node clusters have a 7-day grace period).
+## Notebooks
+    pip install notebook pandas matplotlib
+    jupyter notebook
+- `notebooks/01_run_experiment.ipynb` runs the pipeline as a quick demonstration (Docker needed).
+- `notebooks/02_results_analysis.ipynb` rebuilds the reported tables and figures from `results/`.
